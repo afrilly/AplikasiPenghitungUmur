@@ -16,7 +16,7 @@ import javax.swing.JOptionPane;
  */
 public class PenghitungUmurFrame extends javax.swing.JFrame {
 
-    private PenghitungUmurHelper helper;
+    private PenghitungUmurHelper helper = new PenghitungUmurHelper();
     private volatile boolean stopFetching = false;
     private Thread peristiwaThread;
 
@@ -206,31 +206,15 @@ public class PenghitungUmurFrame extends javax.swing.JFrame {
             txtNextBirthday.setText("-");
         }
 
+        txtAreaPeristiwa.setText("🔍 Mengambil data peristiwa penting, harap tunggu...\n");
+        
         // ==== Peristiwa Penting ====
-        stopFetching = true;
-        if (peristiwaThread != null && peristiwaThread.isAlive()) {
-            peristiwaThread.interrupt();
-        }
-        stopFetching = false;
-
         LocalDate tanggalLahirLocal = tanggalLahir.toInstant()
                 .atZone(java.time.ZoneId.systemDefault())
                 .toLocalDate();
+        
+        helper.getPeristiwaCepat(tanggalLahirLocal, txtAreaPeristiwa);
 
-        peristiwaThread = new Thread(() -> {
-            try {
-                txtAreaPeristiwa.setText("Menampilkan peristiwa penting berdasarkan tanggal Anda...\n");
-                helper.getPeristiwaBarisPerBaris(
-                        tanggalLahirLocal, // ✅ parameter 1
-                        txtAreaPeristiwa, // ✅ parameter 2
-                        () -> stopFetching // ✅ parameter 3 (flag untuk menghentikan thread)
-                );
-            } catch (Exception e) {
-                javax.swing.SwingUtilities.invokeLater(()
-                        -> txtAreaPeristiwa.setText("Terjadi kesalahan saat menampilkan peristiwa: " + e.getMessage()));
-            }
-        });
-        peristiwaThread.start();
 
     }//GEN-LAST:event_bHitungActionPerformed
 

@@ -6,139 +6,128 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
 import java.util.Date;
-import java.util.function.Supplier;
 import javax.swing.JTextArea;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class PenghitungUmurHelper {
 
-    // Hitung umur (tahun, bulan, hari)
+    // === Hitung Umur ===
     public static String hitungUmur(Date tanggalLahir) {
-        if (tanggalLahir == null) {
-            return "Tanggal belum dipilih!";
-        }
-
-        LocalDate tglLahir = tanggalLahir.toInstant()
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate();
+        if (tanggalLahir == null) return "Tanggal belum dipilih!";
+        LocalDate tglLahir = tanggalLahir.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         LocalDate hariIni = LocalDate.now();
-
-        if (tglLahir.isAfter(hariIni)) {
-            return "Tanggal lahir tidak valid!";
-        }
-
+        if (tglLahir.isAfter(hariIni)) return "Tanggal lahir tidak valid!";
         Period p = Period.between(tglLahir, hariIni);
-
-        return p.getYears() + " Tahun, " +
-               p.getMonths() + " Bulan, " +
-               p.getDays() + " Hari";
+        return p.getYears() + " Tahun, " + p.getMonths() + " Bulan, " + p.getDays() + " Hari";
     }
 
-    // Hitung ulang tahun berikutnya
+    // === Ulang Tahun Berikutnya ===
     public static LocalDate ulangTahunBerikutnya(Date tanggalLahir) {
-        if (tanggalLahir == null) {
-            return null;
-        }
-
-        LocalDate tglLahir = tanggalLahir.toInstant()
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate();
+        if (tanggalLahir == null) return null;
+        LocalDate tglLahir = tanggalLahir.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         LocalDate hariIni = LocalDate.now();
-
-        LocalDate nextBirthday = tglLahir.withYear(hariIni.getYear());
-        if (!nextBirthday.isAfter(hariIni)) {
-            nextBirthday = nextBirthday.plusYears(1);
-        }
-
-        return nextBirthday;
+        LocalDate next = tglLahir.withYear(hariIni.getYear());
+        if (!next.isAfter(hariIni)) next = next.plusYears(1);
+        return next;
     }
 
-    // Fungsi untuk menghitung umur
-    public String hitungUmurDetail(LocalDate lahir, LocalDate sekarang) {
-        java.time.Period period = java.time.Period.between(lahir, sekarang);
-        return period.getYears() + " tahun, " + period.getMonths() + " bulan, " + period.getDays() + " hari";
-    }
-
-    // Menghitung ulang tahun berikutnya
-    public LocalDate hariUlangTahunBerikutnya(LocalDate lahir, LocalDate sekarang) {
-        LocalDate ulangTahunBerikutnya = lahir.withYear(sekarang.getYear());
-        if (!ulangTahunBerikutnya.isAfter(sekarang)) {
-            ulangTahunBerikutnya = ulangTahunBerikutnya.plusYears(1);
-        }
-        return ulangTahunBerikutnya;
-    }
-
-    // Menerjemahkan hari ke bahasa Indonesia
-    public String getDayOfWeekInIndonesian(LocalDate date) {
-        switch (date.getDayOfWeek()) {
-            case MONDAY: return "Senin";
-            case TUESDAY: return "Selasa";
-            case WEDNESDAY: return "Rabu";
-            case THURSDAY: return "Kamis";
-            case FRIDAY: return "Jumat";
-            case SATURDAY: return "Sabtu";
-            case SUNDAY: return "Minggu";
-            default: return "";
-        }
-    }
-
-    // 🔹 Fungsi baru: Menampilkan peristiwa penting baris per baris
-    public void getPeristiwaBarisPerBaris(LocalDate tanggal, JTextArea txtAreaPeristiwa, Supplier<Boolean> shouldStop) {
+    // === Ambil Peristiwa dan Terjemahkan (Versi Cepat) ===
+   public void getPeristiwaCepat(LocalDate tanggalLahir, javax.swing.JTextArea txtAreaPeristiwa) {
+    new Thread(() -> {
         try {
-            if (shouldStop.get()) return;
+            // Panggil API untuk ambil data peristiwa
+            String apiUrl = "https://history.muffinlabs.com/date/" +
+                    tanggalLahir.getMonthValue() + "/" + tanggalLahir.getDayOfMonth();
 
-            String urlString = "https://byabbe.se/on-this-day/" + tanggal.getMonthValue() + "/" + tanggal.getDayOfMonth() + "/events.json";
-            URL url = new URL(urlString);
+            URL url = new URL(apiUrl);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-
-            int responseCode = conn.getResponseCode();
-            if (responseCode != 200) {
-                throw new Exception("HTTP response code: " + responseCode);
-            }
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
 
             BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+            StringBuilder response = new StringBuilder();
             String inputLine;
-            StringBuilder content = new StringBuilder();
-            while ((inputLine = in.readLine()) != null) {
-                if (shouldStop.get()) {
-                    in.close();
-                    conn.disconnect();
-                    javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.setText("Pengambilan data dibatalkan.\n"));
-                    return;
-                }
-                content.append(inputLine);
-            }
+            while ((inputLine = in.readLine()) != null) response.append(inputLine);
             in.close();
             conn.disconnect();
 
-            JSONObject json = new JSONObject(content.toString());
-            JSONArray events = json.getJSONArray("events");
+            JSONObject json = new JSONObject(response.toString());
+            JSONObject data = json.getJSONObject("data");
+            JSONArray events = data.getJSONArray("Events");
+
+            StringBuilder hasil = new StringBuilder("📅 Peristiwa penting pada tanggal ini:\n\n");
 
             for (int i = 0; i < events.length(); i++) {
-                if (shouldStop.get()) {
-                    javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.setText("Pengambilan data dibatalkan.\n"));
-                    return;
-                }
-
                 JSONObject event = events.getJSONObject(i);
-                String year = event.getString("year");
-                String description = event.getString("description");
-                String peristiwa = year + ": " + description;
+                String year = event.optString("year", "????");
+                String description = event.optString("text", "(tanpa deskripsi)");
 
-                javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.append(peristiwa + "\n"));
+                // ✅ TERJEMAHKAN KE BAHASA INDONESIA
+                String translated = translateToIndonesian(description);
+
+                hasil.append("• ").append(year).append(": ").append(translated).append("\n");
             }
 
-            if (events.length() == 0) {
-                javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.setText("Tidak ada peristiwa penting pada tanggal ini."));
-            }
+            // Tampilkan hasil ke text area
+            javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.setText(hasil.toString()));
 
         } catch (Exception e) {
-            javax.swing.SwingUtilities.invokeLater(() -> txtAreaPeristiwa.setText("Gagal mendapatkan data peristiwa: " + e.getMessage()));
+            javax.swing.SwingUtilities.invokeLater(() -> 
+                txtAreaPeristiwa.setText("⚠️ Gagal mengambil data peristiwa: " + e.getMessage())
+            );
         }
-    }
+    }).start();
 }
 
 
+    // === Fungsi Terjemahan Otomatis ke Bahasa Indonesia ===
+    private String translateToIndonesian(String text) {
+    try {
+        // Pastikan teks diencode dengan benar agar tidak error di URL
+        String encodedText = java.net.URLEncoder.encode(text, "UTF-8");
+        String apiUrl = "https://api.mymemory.translated.net/get?q=" + encodedText + "&langpair=en|id";
+
+        URL url = new URL(apiUrl);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(4000); // batas waktu 4 detik
+        conn.setReadTimeout(4000);
+
+        // Baca hasil respons
+        BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+        StringBuilder response = new StringBuilder();
+        String line;
+        while ((line = in.readLine()) != null) {
+            response.append(line);
+        }
+        in.close();
+        conn.disconnect();
+
+        // Parsing JSON hasil dari API MyMemory
+        JSONObject json = new JSONObject(response.toString());
+
+        // Cek apakah sukses
+        if (json.has("responseData")) {
+            JSONObject data = json.getJSONObject("responseData");
+            String translated = data.optString("translatedText", "");
+
+            // Jika hasilnya kosong, fallback ke teks asli
+            if (translated == null || translated.isEmpty()) {
+                return text;
+            }
+
+            return translated; // ✅ hasil terjemahan benar
+        } else {
+            return text; // fallback kalau format JSON tidak sesuai
+        }
+
+    } catch (Exception e) {
+        // Jika ada error (misal koneksi lambat), tampilkan teks asli
+        return text;
+    }
+}
+
+    }
